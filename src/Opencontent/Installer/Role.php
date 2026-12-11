@@ -11,8 +11,12 @@ class Role extends AbstractStepInstaller implements InterfaceStepInstaller
     public function dryRun(): void
     {
         $identifier = $this->step['identifier'];
-        $roleDefinition = $this->ioTools->getJsonContents("roles/{$identifier}.yml");
-        $name = $roleDefinition['name'];
+        $loadPolicies = isset($this->step['load_policies']) ? $this->step['load_policies'] : true;
+        $name = $identifier;
+        if ($loadPolicies) {
+            $roleDefinition = $this->ioTools->getJsonContents("roles/{$identifier}.yml");
+            $name = $roleDefinition['name'];
+        }
         $roleIdentifier = Tool::slugize($name);
 
         $this->logger->info("Install role " . $identifier);
@@ -49,7 +53,20 @@ class Role extends AbstractStepInstaller implements InterfaceStepInstaller
             foreach ($policy['Limitation'] as $index => $limitation) {
                 $policy['Limitation'][$index] = $this->parseVars($limitation);
             }
-            $role->appendPolicy($policy['ModuleName'], $policy['FunctionName'], $policy['Limitation']);
+
+            // i valori che non si risolvono (es. path_string_from_remote_id di una
+            // pagina cancellata dall'ente) non entrano nella policy; se una
+            // limitazione resta senza valori la policy viene saltata
+            $limitations = PolicyLimitationFilter::filter($policy['Limitation']);
+            if ($limitations === null) {
+                $this->logger->warning(
+                    " - policy {$policy['ModuleName']}/{$policy['FunctionName']} saltata: "
+                    . "una limitazione non ha valori risolti"
+                );
+                continue;
+            }
+
+            $role->appendPolicy($policy['ModuleName'], $policy['FunctionName'], $limitations);
         }
 
         $roleIdentifier = Tool::slugize($name);

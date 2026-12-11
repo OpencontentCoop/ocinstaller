@@ -168,6 +168,34 @@ class InstallerVars extends \ArrayObject
                 $value = $object->mainNode()->attribute('node_id');
             }
 
+            if (strpos($value, 'node_id_or_null(') !== false) {
+                // come node_id_from_remote_id ma tollerante (vedi path_string_from_remote_id)
+                $var = trim(substr($value, 16, -1));
+                $object = \eZContentObject::fetchByRemoteID($var);
+                $node = $object instanceof \eZContentObject ? $object->mainNode() : null;
+                if ($node instanceof \eZContentObjectTreeNode) {
+                    $value = $node->attribute('node_id');
+                } else {
+                    $this->getLogger()->debug("Object or node with remote_id $var not found: node_id is null");
+                    $value = null;
+                }
+            }
+
+            if (strpos($value, 'path_string_from_remote_id(') !== false) {
+                // come node_id_from_remote_id ma tollerante: se l'oggetto o il suo
+                // nodo non esistono (es. pagina cancellata dall'ente) risolve a null
+                // e chi consuma il valore (step role) lo scarta
+                $var = trim(substr($value, 27, -1));
+                $object = \eZContentObject::fetchByRemoteID($var);
+                $node = $object instanceof \eZContentObject ? $object->mainNode() : null;
+                if ($node instanceof \eZContentObjectTreeNode) {
+                    $value = $node->attribute('path_string');
+                } else {
+                    $this->getLogger()->debug("Object or node with remote_id $var not found: path_string is null");
+                    $value = null;
+                }
+            }
+
             if (strpos($value, 'is_content_missing(') !== false) {
                 $var = trim(substr($value, 19, -1));
                 $object = \eZContentObject::fetchByRemoteID($var);
@@ -188,6 +216,11 @@ class InstallerVars extends \ArrayObject
             if (strpos($value, 'has_module(') !== false) {
                 $var = trim(substr($value, 11, -1));
                 $value = Installer::getModuleVersion($var) !== null;
+            }
+
+            if (strpos($value, 'missing_module(') !== false) {
+                $var = trim(substr($value, 15, -1));
+                $value = Installer::getModuleVersion($var) === null;
             }
 
             if (strpos($value, 'site_name(') !== false) {

@@ -173,6 +173,10 @@ class StepInstallerFactory
                 $installer = new MoveContent();
                 break;
 
+            case 'lock':
+                $installer = new LockContent();
+                break;
+
             case 'steps':
                 $installer = new Steps($this);
                 break;
